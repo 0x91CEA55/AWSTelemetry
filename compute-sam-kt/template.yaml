@@ -1,0 +1,111 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: AWSTelemetry Compute Engine (SAM + Jinja)
+
+{% set req = models.ComputeRequestPayload %}
+{% set compute = models.StateAfterCompute %}
+
+Resources:
+  # API Gateway powered by Smithy OpenAPI
+  ComputeApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: prod
+      DefinitionBody:
+        Fn::Transform:
+          Name: AWS::Include
+          Parameters:
+            Location: s3://my-build-bucket/openapi/compute-api.yaml
+      # OpenAPI specs already have additionalProperties: false via Smithy
+      EndpointConfiguration: REGIONAL
+      TracingEnabled: true
+
+  # The Distributed Compute State Machine
+  ComputeStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Type: STANDARD
+      Tracing:
+        Enabled: true
+      Events:
+        ApiInvoke:
+          Type: Api
+          Properties:
+            RestApiId: !Ref ComputeApi
+            Path: /compute
+            Method: post
+      Definition:
+        StartAt: ValidatePayload
+        States:
+          # Step A: Lambda Task
+          ValidatePayload:
+            Type: Task
+            Resource: !GetAtt ValidatePayloadFn.Arn
+            QueryLanguage: JSONata
+            # Strictly validated path proxy evaluation via Jinja AST
+            Condition: "{{ jsonata.hasValue(req.featureSetRef) }}"
+            Output: "{ ...$states.input, 'isValid': $states.result.isValid }"
+            Next: ComputeEmbeddings
+
+          # Fix: Removed the redundant RetrieveModelWeights S3 task (now handled inside the Lambda).
+          # The flow now proceeds directly from ValidatePayload to ComputeEmbeddings.
+
+          # Step C: Lambda Task
+          ComputeEmbeddings:
+            Type: Task
+            Resource: !GetAtt ComputeEmbeddingsFn.Arn
+            QueryLanguage: JSONata
+            Output: "{ ...$states.input, 'embeddings': $states.result.embeddings }"
+            Next: GenerateRecommendations
+
+          # Step D: Lambda Task
+          GenerateRecommendations:
+            Type: Task
+            Resource: !GetAtt GenerateRecommendationsFn.Arn
+            QueryLanguage: JSONata
+            # The handler returns StateAfterCompute which contains the recommendations field.
+            Output: "{ ...$states.input, 'recommendations': $states.result.recommendations }"
+            Next: OrchestratorCallback
+
+          # Step E: Async Callback to Orchestrator (Wait-for-Task-Token Resolution)
+          OrchestratorCallback:
+            Type: Task
+            Resource: arn:aws:states:::aws-sdk:sfn:sendTaskSuccess
+            QueryLanguage: JSONata
+            Arguments:
+              # Uses the exact token passed from Orchestrator
+              TaskToken: "{{ jsonata.expr(req.taskToken) }}"
+              Output:
+                # Fix: Ensure the OrchestratorCallback (SendTaskSuccess) returns the correct recommendedItems and modelVersion shape.
+                # Returns the shape matching Orchestrator's FinalRecommendations
+                recommendedItems: "{{ jsonata.expr(compute.recommendations.recommendedItems) }}"
+                modelVersion: "{{ jsonata.expr(compute.recommendations.modelVersion) }}"
+            End: true
+
+  # Lambda Functions
+  ValidatePayloadFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: build/distributions/compute-lambdas.zip
+      Handler: com.awstelemetry.compute.ValidatePayloadHandler::handleRequest
+      Runtime: java21
+      Timeout: 30
+      MemorySize: 1024
+
+  ComputeEmbeddingsFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: build/distributions/compute-lambdas.zip
+      Handler: com.awstelemetry.compute.ComputeEmbeddingsHandler::handleRequest
+      Runtime: java21
+      Timeout: 300
+      MemorySize: 2048
+
+  GenerateRecommendationsFn:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: build/distributions/compute-lambdas.zip
+      Handler: com.awstelemetry.compute.GenerateRecommendationsHandler::handleRequest
+      Runtime: java21
+      Timeout: 120
+      MemorySize: 1024

@@ -1,0 +1,101 @@
+# IntelliJ / JetBrains
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+
+# Visual Studio Code
+.vscode/*
+obsidian-vscode.css
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/settings.json
+!.vscode/tasks.json
+
+# Gradle
+.gradle/
+**/build/
+build/
+
+# Kotlin
+.kotlin/
+**/bin/
+bin/
+
+# Node / TypeScript
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.npm/
+.pnpm-store/
+dist/
+lib/
+*.tsbuildinfo
+# Ignore compiled JS and D.TS only if TS exists
+# Note: This is a bit complex for .gitignore, 
+# usually it's better to have an outDir like 'dist' or 'build'
+# For now, we'll ignore them generally as this project seems to use tsc in-place
+*.js
+*.d.ts
+*.js.map
+!**/node_modules/**/*.js
+!**/node_modules/**/*.d.ts
+
+# AWS CDK / SAM
+cdk.out/
+.aws-sam/
+.cdk.staging/
+aws-lambda-rie/
+# cdk.context.json
+
+# Secrets & Environment
+.env
+.env.*
+!.env.example
+*.pem
+*.pfx
+*.cert
+*.secret
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+.venv
+venv
+ENV
+.pytest_cache/
+
+# OS specific files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temporary files
+.trash/
+*.tmp
+*.temp
+*.swp
+*.bak
+*.log

@@ -1,0 +1,10 @@
+{
+    "ui": {
+        "footer": {
+            "hideSandboxStatus": true
+        }
+    },
+    "experimental": {
+        "enableAgents": true
+    }
+}

@@ -1,0 +1,26 @@
+{
+    "version": "1.0",
+    "plugins": {
+        "openapi": {
+            "service": "com.awstelemetry.api#ComputeService",
+            "protocol": "aws.protocols#restJson1",
+            "disableAdditionalProperties": true
+        },
+        "typescript-client-codegen": {
+            "service": "com.awstelemetry.api#ComputeService",
+            "package": "@awstelemetry/shared-types-ts",
+            "packageVersion": "0.1.0",
+            "packageManager": "npm"
+        },
+        "kotlin-codegen": {
+            "service": "com.awstelemetry.api#ComputeService",
+            "package": {
+                "name": "com.awstelemetry.shared",
+                "version": "0.1.0"
+            },
+            "build": {
+                "generateFullProject": false
+            }
+        }
+    }
+}
